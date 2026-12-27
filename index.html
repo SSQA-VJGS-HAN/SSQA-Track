@@ -12,6 +12,9 @@
       const viewport = document.querySelector('meta[name="viewport"]');
       if (app) {
         document.documentElement.classList.add('app-mode');
+        // iPhone không có nút Home (màn hình dài) có vạch vuốt đè lên đáy app, nhưng iOS không báo chiều cao vạch cho web
+        const longScreen = Math.max(screen.width, screen.height) / Math.min(screen.width, screen.height) >= 2;
+        if (/iPhone/.test(navigator.userAgent) && longScreen) document.documentElement.classList.add('home-bar');
         viewport.content += ', maximum-scale=1, user-scalable=no';
       } else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) viewport.content += ', maximum-scale=1';
     })();
@@ -25,7 +28,7 @@
   <meta name="description" content="SSQA-Track: web quản lý đầu mục công việc của phòng, dashboard và gửi email nhắc việc quá hạn, gần đến hạn." />
   <!-- Mỗi lần sửa web, tăng số phiên bản ở đây và ở các ?v= bên dưới để trình duyệt của mọi người không dùng file cũ -->
   <meta name="phien-ban" content="10" />
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=10b" />
 </head>
 <body>
   <div class="test-banner">
