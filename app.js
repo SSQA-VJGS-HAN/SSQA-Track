@@ -161,6 +161,21 @@
   const activeMembers = () => state.members.filter(m => !m.inactive);
   const retiredMembers = () => state.members.filter(m => m.inactive);
 
+  // Người xem được việc của cả phòng: người phụ trách chung (PIC) và người quản lý.
+  // Thành viên khác chỉ thấy việc của mình. Đây là cách hiển thị, không phải phân quyền đọc dữ liệu.
+  const OVERVIEW_IDS = ['u3', 'u6'];
+  const isPersonal = () => Boolean(currentUser) && !isManager() && !OVERVIEW_IDS.includes(currentUser.id) && state.members.some(m => m.id === currentUser.id);
+  const visibleTasks = () => isPersonal() ? state.tasks.filter(t => isAssigned(t, currentUser.id)) : state.tasks;
+  function applyAudience() {
+    const personal = isPersonal();
+    document.body.classList.toggle('personal', personal);
+    document.querySelectorAll('[data-personal]').forEach(el => {
+      el.dataset.overview ??= el.textContent;
+      el.textContent = personal ? el.dataset.personal : el.dataset.overview;
+    });
+    if (personal && currentView === 'email') switchView('dashboard');
+  }
+
   // Populate dropdowns
   function populateSelects() {
     const memberOpts = activeMembers().map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
@@ -297,7 +312,7 @@
   moreMenu.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const items = [...moreMenu.querySelectorAll('button')];
+    const items = [...moreMenu.querySelectorAll('button')].filter(b => b.getClientRects().length);
     const step = e.key === 'ArrowDown' ? 1 : -1;
     items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
   });
@@ -327,21 +342,26 @@
   // Banner & Alerts
   function updateAlertsAndBanner() {
     const soonDays = Number(state.emailConfig.soonDays || 7);
-    const overdue = state.tasks.filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
-    const soon = state.tasks.filter(t => getDeadlineStatus(t, soonDays) === 'soon').length;
+    const personal = isPersonal();
+    const overdue = visibleTasks().filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
+    const soon = visibleTasks().filter(t => getDeadlineStatus(t, soonDays) === 'soon').length;
 
     const mk = currentMonthKey();
     const sentThisMonth = (state.reminderHistory || []).some(h => h.month === mk);
     const banner = document.getElementById('monthly-banner');
-    if (!bannerDismissed && !sentThisMonth && (overdue > 0 || soon > 0)) {
-      document.getElementById('banner-text').textContent =
-        `Có ${overdue} việc quá hạn và ${soon} việc gần đến hạn (${soonDays} ngày tới) chưa được gửi email nhắc.`;
+    if (!bannerDismissed && (personal || !sentThisMonth) && (overdue > 0 || soon > 0)) {
+      document.getElementById('banner-text').textContent = personal
+        ? `Bạn có ${overdue} việc quá hạn và ${soon} việc gần đến hạn (${soonDays} ngày tới).`
+        : `Có ${overdue} việc quá hạn và ${soon} việc gần đến hạn (${soonDays} ngày tới) chưa được gửi email nhắc.`;
       banner.style.display = 'flex';
     } else {
       banner.style.display = 'none';
     }
   }
-  document.getElementById('banner-open-email').addEventListener('click', () => switchView('email'));
+  document.getElementById('banner-open-email').addEventListener('click', () => {
+    if (!isPersonal()) return switchView('email');
+    openTaskList('all', 'all', 'overdue');
+  });
   document.getElementById('banner-dismiss').addEventListener('click', () => {
     bannerDismissed = true;
     document.getElementById('monthly-banner').style.display = 'none';
@@ -361,8 +381,37 @@
     return true;
   }
 
+  // Mở tab Công việc với bộ lọc cho sẵn
+  function openTaskList(assignee, status, deadline) {
+    document.getElementById('task-search').value = '';
+    document.getElementById('task-assignee-filter').value = assignee;
+    document.getElementById('task-status-filter').value = status;
+    document.getElementById('task-deadline-filter').value = deadline;
+    document.getElementById('task-period-filter').value = 'all';
+    switchView('tasks');
+  }
+
+  // Thẻ "Deadline sắp tới" của từng thành viên: việc chưa xong có hạn từ hôm nay, rồi tới việc đã quá hạn
+  function renderUpcoming(tasks, soonDays) {
+    const open = tasks.filter(t => t.status !== 'done' && t.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const late = open.filter(t => getDeadlineStatus(t, soonDays) === 'overdue');
+    const next = open.filter(t => !late.includes(t));
+    const undated = tasks.filter(t => t.status !== 'done' && !t.dueDate).length;
+    const row = (t) => `
+      <button type="button" class="upcoming-row" data-upcoming="${esc(t.id)}">
+        <span class="upcoming-title"><small class="tabular">${esc(t.id)}</small>${esc(t.title)}</span>
+        <span class="upcoming-due"><span class="tabular">${formatDateVN(t.dueDate)}</span>${deadlineBadgeHTML(t, soonDays)}</span>
+      </button>`;
+    document.getElementById('upcoming-list').innerHTML =
+      (next.length ? next.map(row).join('') : '<div class="empty">Không có deadline nào sắp tới.</div>')
+      + (late.length ? `<h4 class="upcoming-head">Đã quá hạn (${late.length})</h4>${late.map(row).join('')}` : '')
+      + (undated ? `<div class="card-sub upcoming-note">${undated} việc đang mở chưa có hạn, xem ở tab Công việc.</div>` : '');
+    document.querySelectorAll('[data-upcoming]').forEach(btn => btn.addEventListener('click', () => openTaskModal(btn.dataset.upcoming)));
+  }
+
   function renderDashboard() {
-    const assigneeFilter = document.getElementById('dash-assignee-filter').value;
+    const personal = isPersonal();
+    const assigneeFilter = personal ? currentUser.id : document.getElementById('dash-assignee-filter').value;
     const soonDays = Number(document.getElementById('dash-soon-days').value || 7);
 
     const filtered = state.tasks.filter(t => {
@@ -400,14 +449,7 @@
       </button>
     `;
     // Mở tab Công việc với đúng nhóm việc vừa bấm
-    const openTasks = (status, deadline) => {
-      document.getElementById('task-search').value = '';
-      document.getElementById('task-assignee-filter').value = assigneeFilter;
-      document.getElementById('task-status-filter').value = status;
-      document.getElementById('task-deadline-filter').value = deadline;
-      document.getElementById('task-period-filter').value = 'all';
-      switchView('tasks');
-    };
+    const openTasks = (status, deadline) => openTaskList(personal ? 'all' : assigneeFilter, status, deadline);
     document.querySelectorAll('.kpi-card').forEach(card => {
       card.addEventListener('click', () => {
         const k = card.dataset.kpi;
@@ -415,6 +457,8 @@
         else openTasks(k, 'all');
       });
     });
+
+    if (personal) renderUpcoming(filtered, soonDays);
 
     // Status Donut SVG
     const statusSeries = [
@@ -722,7 +766,7 @@
     const sum = inMonth.filter(t => isAssigned(t, '') || people.some(m => isAssigned(t, m.id))).length;
     const min = Math.min(...counts), max = Math.max(...counts);
     const avg = counts.length ? counts.reduce((n, c) => n + c, 0) / counts.length : 0;
-    const stat = document.getElementById('completed-stat').value;
+    const stat = isPersonal() ? 'sum' : document.getElementById('completed-stat').value;
     document.getElementById('completed-value').textContent = stat === 'avg'
       ? `${avg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} việc/người`
       : stat === 'range' ? (counts.length ? `${min} đến ${max} việc/người` : '0 việc') : `${sum} việc`;
@@ -759,7 +803,7 @@
     const period = document.getElementById('task-period-filter').value;
     const soonDays = Number(state.emailConfig.soonDays || 7);
 
-    let list = state.tasks.filter(t => {
+    let list = visibleTasks().filter(t => {
       if (assignee !== 'all' && !isAssigned(t, assignee)) return false;
       if (status !== 'all' && shownStatus(t) !== status) return false;
       if (deadline !== 'all' && getDeadlineStatus(t, soonDays) !== deadline) return false;
@@ -805,7 +849,7 @@
     document.getElementById('selected-count').textContent = selectedTaskIds.size;
     selBtn.style.display = selectedTaskIds.size > 0 ? 'inline-flex' : 'none';
 
-    document.getElementById('tasks-total').innerHTML = `Tổng: <strong class="tabular">${list.length}</strong> việc${list.length < state.tasks.length ? ` theo bộ lọc (tất cả có ${state.tasks.length} việc)` : ''}`;
+    document.getElementById('tasks-total').innerHTML = `Tổng: <strong class="tabular">${list.length}</strong> việc${list.length < visibleTasks().length ? ` theo bộ lọc (tất cả có ${visibleTasks().length} việc)` : ''}`;
 
     if (taskViewMode === 'list') {
       const tbody = document.getElementById('tasks-tbody');
@@ -1142,7 +1186,7 @@
       const task = { id: newId, createdDate: toYMD(new Date()), ...payload, comments: [] };
       setAssignees(task, payload.assigneeIds.split(',').filter(Boolean));
       state.tasks.unshift(task);
-      showToast(`Đã thêm công việc ${newId}`, 'success');
+      showToast(`Đã thêm công việc ${newId}${visibleTasks().includes(task) ? '' : '. Việc này không gán cho bạn nên không có trong danh sách của bạn'}`, 'success');
     }
     saveState();
     closeModal('task-modal');
@@ -1169,6 +1213,7 @@
       const open = list.filter(t => t.status !== 'done').length;
       const over = list.filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
       const done = list.filter(t => t.status === 'done').length;
+      const showWork = !isPersonal() || m.id === currentUser.id;
       return `
         <div class="member-card" data-member="${esc(m.id)}">
           <div class="member-top">
@@ -1182,15 +1227,15 @@
             </div>
             <button class="btn btn-sm" data-edit-member="${esc(m.id)}">Sửa</button>
           </div>
-          <div class="member-stats">
+          ${showWork ? `<div class="member-stats">
             <div class="member-stat"><strong>${open}</strong><span>Đang mở</span></div>
             <div class="member-stat"><strong style="color:${over ? 'var(--danger)' : 'inherit'}">${over}</strong><span>Quá hạn</span></div>
             <div class="member-stat"><strong style="color:var(--success)">${done}</strong><span>Hoàn thành</span></div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-sm" style="flex:1;" data-view-member-tasks="${esc(m.id)}">Xem công việc</button>
-            <button class="btn btn-sm btn-primary" style="flex:1;" data-email-member="${esc(m.id)}">Nhắc qua Email</button>
-          </div>
+            ${isPersonal() ? '' : `<button class="btn btn-sm btn-primary" style="flex:1;" data-email-member="${esc(m.id)}">Nhắc qua Email</button>`}
+          </div>` : ''}
         </div>
       `;
     }).join('');
@@ -1201,7 +1246,7 @@
       ${retired.map(m => `
         <div class="retired-row" data-member="${esc(m.id)}">
           <span>${esc(m.name)}</span>
-          <button class="btn btn-sm" data-view-member-tasks="${esc(m.id)}">Xem công việc cũ</button>
+          <button class="btn btn-sm overview-only" data-view-member-tasks="${esc(m.id)}">Xem công việc cũ</button>
           <button class="btn btn-sm" data-edit-member="${esc(m.id)}">Sửa</button>
         </div>`).join('')}` : '';
 
@@ -2510,6 +2555,11 @@
     document.getElementById('btn-user').innerHTML = `${member.id ? avatarHTML(member, 20) : ''}<span>${esc(member.name)}</span>`;
   }
   function setUser(member) {
+    // Đổi tài khoản thì bỏ lọc và các việc đang chọn của người trước
+    if (!currentUser || currentUser.id !== member.id) {
+      selectedTaskIds.clear();
+      ['dash-assignee-filter', 'task-assignee-filter'].forEach(id => { document.getElementById(id).value = 'all'; });
+    }
     currentUser = { id: member.id, name: member.name };
     writeLocal(USER_KEY, currentUser);
     showUser(member);
@@ -2517,6 +2567,7 @@
     hideGate();
     updateMemberNames();
     populateSelects();
+    applyAudience();
     renderAll();
   }
   // Cập nhật một lần theo yêu cầu 23/12/2026, chạy trên máy của người quản lý: đổi "Mrs" thành "Ms",

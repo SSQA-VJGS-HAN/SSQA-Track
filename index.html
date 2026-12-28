@@ -27,8 +27,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="SSQA-Track: web quản lý đầu mục công việc của phòng, dashboard và gửi email nhắc việc quá hạn, gần đến hạn." />
   <!-- Mỗi lần sửa web, tăng số phiên bản ở đây và ở các ?v= bên dưới để trình duyệt của mọi người không dùng file cũ -->
-  <meta name="phien-ban" content="10" />
-  <link rel="stylesheet" href="style.css?v=10b" />
+  <meta name="phien-ban" content="11" />
+  <link rel="stylesheet" href="style.css?v=11a" />
 </head>
 <body>
   <div class="test-banner">
@@ -73,7 +73,7 @@
   <!-- Menu của tab Tiện ích khác. Nằm ngoài thanh tab vì thanh đó cuộn ngang trên điện thoại nên sẽ cắt mất menu -->
   <div class="user-menu more-menu" id="more-menu" role="menu" aria-label="Tiện ích khác" hidden>
     <button role="menuitem" data-view="team">Nhân lực</button>
-    <button role="menuitem" data-view="email">Email nhắc việc</button>
+    <button role="menuitem" class="overview-only" data-view="email">Email nhắc việc</button>
     <button role="menuitem" data-view="sync">Dữ liệu</button>
   </div>
 
@@ -114,7 +114,7 @@
         <span id="banner-text"></span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <button class="btn btn-sm btn-primary" id="banner-open-email">Mở Email nhắc việc</button>
+        <button class="btn btn-sm btn-primary" id="banner-open-email" data-personal="Xem việc quá hạn">Mở Email nhắc việc</button>
         <button class="btn btn-sm" id="banner-dismiss">Ẩn</button>
       </div>
     </div>
@@ -124,12 +124,12 @@
       <div class="page-head">
         <div>
           <h2>Dashboard</h2>
-          <p>Theo dõi tiến độ và khối lượng công việc của cả nhóm</p>
+          <p data-personal="Công việc và deadline của bạn">Theo dõi tiến độ và khối lượng công việc của cả nhóm</p>
         </div>
       </div>
 
       <div class="filter-bar">
-        <select id="dash-assignee-filter" aria-label="Lọc theo người phụ trách">
+        <select id="dash-assignee-filter" class="overview-only" aria-label="Lọc theo người phụ trách">
           <option value="all">Tất cả thành viên</option>
         </select>
         <select id="dash-soon-days" aria-label="Ngưỡng gần đến hạn">
@@ -137,13 +137,23 @@
           <option value="14">Gần đến hạn: 14 ngày</option>
           <option value="30">Gần đến hạn: 30 ngày</option>
         </select>
-        <button class="btn btn-sm" id="dash-reset-filters">Đặt lại lọc</button>
+        <button class="btn btn-sm overview-only" id="dash-reset-filters">Đặt lại lọc</button>
       </div>
 
       <div class="kpi-grid" id="kpi-grid"></div>
 
       <div class="grid-asymmetric">
-        <div class="card">
+        <div class="card personal-only upcoming-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Deadline sắp tới</h3>
+              <div class="card-sub">Việc của bạn, hạn gần nhất ở trên cùng. Nhấn vào để mở việc</div>
+            </div>
+          </div>
+          <div class="card-body" id="upcoming-list"></div>
+        </div>
+
+        <div class="card overview-only">
           <div class="card-header">
             <div>
               <h3 class="card-title">Thống kê tải công việc theo thành viên</h3>
@@ -171,8 +181,8 @@
         <div class="card donut-card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Trạng thái công việc chung</h3>
-              <div class="card-sub">Góc nhìn khái quát về tình hình công việc của phòng</div>
+              <h3 class="card-title" data-personal="Trạng thái công việc của bạn">Trạng thái công việc chung</h3>
+              <div class="card-sub" data-personal="Nhấn vào từng phần để xem danh sách việc">Góc nhìn khái quát về tình hình công việc của phòng</div>
             </div>
           </div>
           <div class="card-body" id="status-donut"></div>
@@ -205,7 +215,7 @@
           </div>
           <div class="card-body" id="completed-list"></div>
           <div class="completed-foot">
-            <select id="completed-stat" aria-label="Cách tính">
+            <select id="completed-stat" class="overview-only" aria-label="Cách tính">
               <option value="sum">Tổng</option>
               <option value="avg">Trung bình</option>
               <option value="range">Khoảng</option>
@@ -255,7 +265,7 @@
             <option value="progress-asc">Tiến độ thấp trước</option>
             <option value="other" hidden>Thứ tự khác</option>
           </select>
-          <select id="task-assignee-filter"><option value="all">Mọi người</option></select>
+          <select id="task-assignee-filter" class="overview-only"><option value="all">Mọi người</option></select>
           <select id="task-status-filter">
             <option value="all">Mọi trạng thái</option>
             <option value="todo">Late</option>
@@ -478,6 +488,13 @@
         <!-- Thêm phiên bản mới lên đầu. data-version phải trùng với số ở dòng "phien-ban" đầu file.
              Ai cũng xem được file này trên GitHub, nên không ghi tên nhân viên hay nội dung công việc. -->
         <div class="card-body version-list">
+          <div class="version" data-version="11">
+            <h4>Phiên bản 11 <span>28/12/2026</span></h4>
+            <ul>
+              <li>Mỗi thành viên thấy công việc của mình và khung Deadline sắp tới. Người phụ trách chung vẫn xem tổng quát cả phòng.</li>
+              <li>Thống kê tải công việc theo thành viên: chọn được giai đoạn tháng này, quý này, năm nay.</li>
+            </ul>
+          </div>
           <div class="version" data-version="10">
             <h4>Phiên bản 10 <span>27/12/2026</span></h4>
             <ul>
@@ -778,8 +795,8 @@
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <script src="lib/firebase.js"></script>
-  <script src="config.js?v=10"></script>
-  <script src="du-lieu-mau.js?v=10"></script>
-  <script src="app.js?v=10b"></script>
+  <script src="config.js?v=11a"></script>
+  <script src="du-lieu-mau.js?v=11a"></script>
+  <script src="app.js?v=11a"></script>
 </body>
 </html>

@@ -1228,3 +1228,14 @@ html.dark .shift { background: rgba(167, 120, 245, 0.2); color: #c9a9fb; }
   .modal-footer { padding: 10px 16px calc(10px + var(--safe-bottom)); }
   .form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
+
+/* ---------------- GIAO DIỆN TỔNG QUÁT / GIAO DIỆN CÁ NHÂN ---------------- */
+body.personal .overview-only, body:not(.personal) .personal-only { display: none !important; }
+.upcoming-card .card-body { max-height: 420px; overflow-y: auto; padding-top: 6px; padding-bottom: 6px; }
+.upcoming-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.upcoming-row:hover .upcoming-title { color: var(--primary); }
+.upcoming-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.upcoming-title small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.upcoming-due { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 3px; font-size: 12px; font-weight: 500; }
+.upcoming-head { margin: 14px 0 2px; font-size: 13px; color: var(--danger); }
+.upcoming-note { padding: 10px 0 6px; }
