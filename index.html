@@ -28,7 +28,7 @@
   <meta name="description" content="SSQA-Track: web quản lý đầu mục công việc của phòng, dashboard và gửi email nhắc việc quá hạn, gần đến hạn." />
   <!-- Mỗi lần sửa web, tăng số phiên bản ở đây và ở các ?v= bên dưới để trình duyệt của mọi người không dùng file cũ -->
   <meta name="phien-ban" content="11" />
-  <link rel="stylesheet" href="style.css?v=11a" />
+  <link rel="stylesheet" href="style.css?v=11b" />
 </head>
 <body>
   <div class="test-banner">
@@ -73,7 +73,7 @@
   <!-- Menu của tab Tiện ích khác. Nằm ngoài thanh tab vì thanh đó cuộn ngang trên điện thoại nên sẽ cắt mất menu -->
   <div class="user-menu more-menu" id="more-menu" role="menu" aria-label="Tiện ích khác" hidden>
     <button role="menuitem" data-view="team">Nhân lực</button>
-    <button role="menuitem" class="overview-only" data-view="email">Email nhắc việc</button>
+    <button role="menuitem" data-view="email">Email nhắc việc</button>
     <button role="menuitem" data-view="sync">Dữ liệu</button>
   </div>
 
@@ -265,7 +265,7 @@
             <option value="progress-asc">Tiến độ thấp trước</option>
             <option value="other" hidden>Thứ tự khác</option>
           </select>
-          <select id="task-assignee-filter" class="overview-only"><option value="all">Mọi người</option></select>
+          <select id="task-assignee-filter"><option value="all">Mọi người</option></select>
           <select id="task-status-filter">
             <option value="all">Mọi trạng thái</option>
             <option value="todo">Late</option>
@@ -491,7 +491,7 @@
           <div class="version" data-version="11">
             <h4>Phiên bản 11 <span>28/12/2026</span></h4>
             <ul>
-              <li>Mỗi thành viên thấy công việc của mình và khung Deadline sắp tới. Người phụ trách chung vẫn xem tổng quát cả phòng.</li>
+              <li>Dashboard hiện công việc và deadline sắp tới của từng thành viên. Người phụ trách chung vẫn xem tổng quát cả phòng.</li>
               <li>Thống kê tải công việc theo thành viên: chọn được giai đoạn tháng này, quý này, năm nay.</li>
             </ul>
           </div>
@@ -795,8 +795,8 @@
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <script src="lib/firebase.js"></script>
-  <script src="config.js?v=11a"></script>
-  <script src="du-lieu-mau.js?v=11a"></script>
-  <script src="app.js?v=11a"></script>
+  <script src="config.js?v=11b"></script>
+  <script src="du-lieu-mau.js?v=11b"></script>
+  <script src="app.js?v=11b"></script>
 </body>
 </html>

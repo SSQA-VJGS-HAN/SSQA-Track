@@ -161,11 +161,10 @@
   const activeMembers = () => state.members.filter(m => !m.inactive);
   const retiredMembers = () => state.members.filter(m => m.inactive);
 
-  // Người xem được việc của cả phòng: người phụ trách chung (PIC) và người quản lý.
-  // Thành viên khác chỉ thấy việc của mình. Đây là cách hiển thị, không phải phân quyền đọc dữ liệu.
+  // Dashboard tổng quát cả phòng dành cho người phụ trách chung (PIC) và người quản lý; thành viên khác thấy Dashboard
+  // của riêng mình. Các tab khác giống nhau cho mọi người. Đây là cách hiển thị, không phải phân quyền đọc dữ liệu.
   const OVERVIEW_IDS = ['u3', 'u6'];
   const isPersonal = () => Boolean(currentUser) && !isManager() && !OVERVIEW_IDS.includes(currentUser.id) && state.members.some(m => m.id === currentUser.id);
-  const visibleTasks = () => isPersonal() ? state.tasks.filter(t => isAssigned(t, currentUser.id)) : state.tasks;
   function applyAudience() {
     const personal = isPersonal();
     document.body.classList.toggle('personal', personal);
@@ -173,7 +172,6 @@
       el.dataset.overview ??= el.textContent;
       el.textContent = personal ? el.dataset.personal : el.dataset.overview;
     });
-    if (personal && currentView === 'email') switchView('dashboard');
   }
 
   // Populate dropdowns
@@ -312,7 +310,7 @@
   moreMenu.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const items = [...moreMenu.querySelectorAll('button')].filter(b => b.getClientRects().length);
+    const items = [...moreMenu.querySelectorAll('button')];
     const step = e.key === 'ArrowDown' ? 1 : -1;
     items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
   });
@@ -343,8 +341,9 @@
   function updateAlertsAndBanner() {
     const soonDays = Number(state.emailConfig.soonDays || 7);
     const personal = isPersonal();
-    const overdue = visibleTasks().filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
-    const soon = visibleTasks().filter(t => getDeadlineStatus(t, soonDays) === 'soon').length;
+    const tasks = personal ? state.tasks.filter(t => isAssigned(t, currentUser.id)) : state.tasks;
+    const overdue = tasks.filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
+    const soon = tasks.filter(t => getDeadlineStatus(t, soonDays) === 'soon').length;
 
     const mk = currentMonthKey();
     const sentThisMonth = (state.reminderHistory || []).some(h => h.month === mk);
@@ -360,7 +359,7 @@
   }
   document.getElementById('banner-open-email').addEventListener('click', () => {
     if (!isPersonal()) return switchView('email');
-    openTaskList('all', 'all', 'overdue');
+    openTaskList(currentUser.id, 'all', 'overdue');
   });
   document.getElementById('banner-dismiss').addEventListener('click', () => {
     bannerDismissed = true;
@@ -449,7 +448,7 @@
       </button>
     `;
     // Mở tab Công việc với đúng nhóm việc vừa bấm
-    const openTasks = (status, deadline) => openTaskList(personal ? 'all' : assigneeFilter, status, deadline);
+    const openTasks = (status, deadline) => openTaskList(assigneeFilter, status, deadline);
     document.querySelectorAll('.kpi-card').forEach(card => {
       card.addEventListener('click', () => {
         const k = card.dataset.kpi;
@@ -803,7 +802,7 @@
     const period = document.getElementById('task-period-filter').value;
     const soonDays = Number(state.emailConfig.soonDays || 7);
 
-    let list = visibleTasks().filter(t => {
+    let list = state.tasks.filter(t => {
       if (assignee !== 'all' && !isAssigned(t, assignee)) return false;
       if (status !== 'all' && shownStatus(t) !== status) return false;
       if (deadline !== 'all' && getDeadlineStatus(t, soonDays) !== deadline) return false;
@@ -849,7 +848,7 @@
     document.getElementById('selected-count').textContent = selectedTaskIds.size;
     selBtn.style.display = selectedTaskIds.size > 0 ? 'inline-flex' : 'none';
 
-    document.getElementById('tasks-total').innerHTML = `Tổng: <strong class="tabular">${list.length}</strong> việc${list.length < visibleTasks().length ? ` theo bộ lọc (tất cả có ${visibleTasks().length} việc)` : ''}`;
+    document.getElementById('tasks-total').innerHTML = `Tổng: <strong class="tabular">${list.length}</strong> việc${list.length < state.tasks.length ? ` theo bộ lọc (tất cả có ${state.tasks.length} việc)` : ''}`;
 
     if (taskViewMode === 'list') {
       const tbody = document.getElementById('tasks-tbody');
@@ -1186,7 +1185,7 @@
       const task = { id: newId, createdDate: toYMD(new Date()), ...payload, comments: [] };
       setAssignees(task, payload.assigneeIds.split(',').filter(Boolean));
       state.tasks.unshift(task);
-      showToast(`Đã thêm công việc ${newId}${visibleTasks().includes(task) ? '' : '. Việc này không gán cho bạn nên không có trong danh sách của bạn'}`, 'success');
+      showToast(`Đã thêm công việc ${newId}`, 'success');
     }
     saveState();
     closeModal('task-modal');
@@ -1213,7 +1212,6 @@
       const open = list.filter(t => t.status !== 'done').length;
       const over = list.filter(t => getDeadlineStatus(t, soonDays) === 'overdue').length;
       const done = list.filter(t => t.status === 'done').length;
-      const showWork = !isPersonal() || m.id === currentUser.id;
       return `
         <div class="member-card" data-member="${esc(m.id)}">
           <div class="member-top">
@@ -1227,15 +1225,15 @@
             </div>
             <button class="btn btn-sm" data-edit-member="${esc(m.id)}">Sửa</button>
           </div>
-          ${showWork ? `<div class="member-stats">
+          <div class="member-stats">
             <div class="member-stat"><strong>${open}</strong><span>Đang mở</span></div>
             <div class="member-stat"><strong style="color:${over ? 'var(--danger)' : 'inherit'}">${over}</strong><span>Quá hạn</span></div>
             <div class="member-stat"><strong style="color:var(--success)">${done}</strong><span>Hoàn thành</span></div>
           </div>
           <div style="display:flex;gap:8px;">
             <button class="btn btn-sm" style="flex:1;" data-view-member-tasks="${esc(m.id)}">Xem công việc</button>
-            ${isPersonal() ? '' : `<button class="btn btn-sm btn-primary" style="flex:1;" data-email-member="${esc(m.id)}">Nhắc qua Email</button>`}
-          </div>` : ''}
+            <button class="btn btn-sm btn-primary" style="flex:1;" data-email-member="${esc(m.id)}">Nhắc qua Email</button>
+          </div>
         </div>
       `;
     }).join('');
@@ -1246,7 +1244,7 @@
       ${retired.map(m => `
         <div class="retired-row" data-member="${esc(m.id)}">
           <span>${esc(m.name)}</span>
-          <button class="btn btn-sm overview-only" data-view-member-tasks="${esc(m.id)}">Xem công việc cũ</button>
+          <button class="btn btn-sm" data-view-member-tasks="${esc(m.id)}">Xem công việc cũ</button>
           <button class="btn btn-sm" data-edit-member="${esc(m.id)}">Sửa</button>
         </div>`).join('')}` : '';
 
