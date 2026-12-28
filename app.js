@@ -161,10 +161,11 @@
   const activeMembers = () => state.members.filter(m => !m.inactive);
   const retiredMembers = () => state.members.filter(m => m.inactive);
 
-  // Dashboard tổng quát cả phòng dành cho người phụ trách chung (PIC) và người quản lý; thành viên khác thấy Dashboard
-  // của riêng mình. Các tab khác giống nhau cho mọi người. Đây là cách hiển thị, không phải phân quyền đọc dữ liệu.
-  const OVERVIEW_IDS = ['u3', 'u6'];
-  const isPersonal = () => Boolean(currentUser) && !isManager() && !OVERVIEW_IDS.includes(currentUser.id) && state.members.some(m => m.id === currentUser.id);
+  // Dashboard tổng quát cả phòng chỉ dành cho người phụ trách chung (PIC); thành viên khác, kể cả người quản lý, thấy Dashboard
+  // của riêng mình. Dữ liệu mẫu không có PIC nên ai cũng thấy tổng quát. Các tab khác giống nhau cho mọi người. Đây là cách hiển thị, không phải phân quyền đọc dữ liệu.
+  const OVERVIEW_IDS = ['u3'];
+  const isPersonal = () => Boolean(currentUser) && !OVERVIEW_IDS.includes(currentUser.id)
+    && state.members.some(m => m.id === currentUser.id) && state.members.some(m => OVERVIEW_IDS.includes(m.id));
   function applyAudience() {
     const personal = isPersonal();
     document.body.classList.toggle('personal', personal);
@@ -390,22 +391,29 @@
     switchView('tasks');
   }
 
-  // Thẻ "Deadline sắp tới" của từng thành viên: việc chưa xong có hạn từ hôm nay, rồi tới việc đã quá hạn
-  function renderUpcoming(tasks, soonDays) {
-    const open = tasks.filter(t => t.status !== 'done' && t.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-    const late = open.filter(t => getDeadlineStatus(t, soonDays) === 'overdue');
-    const next = open.filter(t => !late.includes(t));
-    const undated = tasks.filter(t => t.status !== 'done' && !t.dueDate).length;
+  // Thẻ "Các việc đang được giao" của từng thành viên: mọi việc chưa xong, trong mỗi nhóm hạn gần nhất ở trên, chưa có hạn ở cuối
+  function renderAssigned(tasks, soonDays) {
+    const open = tasks.filter(t => t.status !== 'done').sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+    const groups = { doing: [], soon: [], late: [], hold: [] };
+    open.forEach(t => {
+      const deadline = getDeadlineStatus(t, soonDays);
+      if (t.status === 'review') groups.hold.push(t);
+      else if (shownStatus(t) === 'todo' || deadline === 'overdue') groups.late.push(t);
+      else if (deadline === 'soon') groups.soon.push(t);
+      else groups.doing.push(t);
+    });
     const row = (t) => `
-      <button type="button" class="upcoming-row" data-upcoming="${esc(t.id)}">
-        <span class="upcoming-title"><small class="tabular">${esc(t.id)}</small>${esc(t.title)}</span>
-        <span class="upcoming-due"><span class="tabular">${formatDateVN(t.dueDate)}</span>${deadlineBadgeHTML(t, soonDays)}</span>
+      <button type="button" class="assigned-row" data-assigned="${esc(t.id)}">
+        <span class="assigned-title"><small class="tabular">${esc(t.id)}</small>${esc(t.title)}</span>
+        <span class="assigned-due">${t.dueDate ? `<span class="tabular">${formatDateVN(t.dueDate)}</span>` : ''}${deadlineBadgeHTML(t, soonDays)}</span>
       </button>`;
-    document.getElementById('upcoming-list').innerHTML =
-      (next.length ? next.map(row).join('') : '<div class="empty">Không có deadline nào sắp tới.</div>')
-      + (late.length ? `<h4 class="upcoming-head">Đã quá hạn (${late.length})</h4>${late.map(row).join('')}` : '')
-      + (undated ? `<div class="card-sub upcoming-note">${undated} việc đang mở chưa có hạn, xem ở tab Công việc.</div>` : '');
-    document.querySelectorAll('[data-upcoming]').forEach(btn => btn.addEventListener('click', () => openTaskModal(btn.dataset.upcoming)));
+    const section = (key, label, color) => groups[key].length
+      ? `<h4 class="assigned-head" data-group="${key}" style="color:var(--${color})">${label} (${groups[key].length})</h4>${groups[key].map(row).join('')}` : '';
+    document.getElementById('assigned-list').innerHTML = open.length
+      ? section('doing', 'Đang thực hiện', 'primary') + section('soon', 'Sắp trễ', 'warning')
+        + section('late', 'Quá hạn', 'danger') + section('hold', 'On hold', 'text-secondary')
+      : '<div class="empty">Bạn không có việc nào đang mở.</div>';
+    document.querySelectorAll('[data-assigned]').forEach(btn => btn.addEventListener('click', () => openTaskModal(btn.dataset.assigned)));
   }
 
   function renderDashboard() {
@@ -457,7 +465,7 @@
       });
     });
 
-    if (personal) renderUpcoming(filtered, soonDays);
+    if (personal) renderAssigned(filtered, soonDays);
 
     // Status Donut SVG
     const statusSeries = [
@@ -765,7 +773,7 @@
     const sum = inMonth.filter(t => isAssigned(t, '') || people.some(m => isAssigned(t, m.id))).length;
     const min = Math.min(...counts), max = Math.max(...counts);
     const avg = counts.length ? counts.reduce((n, c) => n + c, 0) / counts.length : 0;
-    const stat = isPersonal() ? 'sum' : document.getElementById('completed-stat').value;
+    const stat = document.getElementById('completed-stat').value;
     document.getElementById('completed-value').textContent = stat === 'avg'
       ? `${avg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} việc/người`
       : stat === 'range' ? (counts.length ? `${min} đến ${max} việc/người` : '0 việc') : `${sum} việc`;

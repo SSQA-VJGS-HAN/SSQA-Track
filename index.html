@@ -28,7 +28,7 @@
   <meta name="description" content="SSQA-Track: web quản lý đầu mục công việc của phòng, dashboard và gửi email nhắc việc quá hạn, gần đến hạn." />
   <!-- Mỗi lần sửa web, tăng số phiên bản ở đây và ở các ?v= bên dưới để trình duyệt của mọi người không dùng file cũ -->
   <meta name="phien-ban" content="11" />
-  <link rel="stylesheet" href="style.css?v=11b" />
+  <link rel="stylesheet" href="style.css?v=11c" />
 </head>
 <body>
   <div class="test-banner">
@@ -142,15 +142,16 @@
 
       <div class="kpi-grid" id="kpi-grid"></div>
 
+      <div class="dash-cards">
       <div class="grid-asymmetric">
-        <div class="card personal-only upcoming-card">
+        <div class="card personal-only assigned-card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Deadline sắp tới</h3>
-              <div class="card-sub">Việc của bạn, hạn gần nhất ở trên cùng. Nhấn vào để mở việc</div>
+              <h3 class="card-title">Các việc đang được giao</h3>
+              <div class="card-sub">Nhấn vào từng việc để mở</div>
             </div>
           </div>
-          <div class="card-body" id="upcoming-list"></div>
+          <div class="card-body" id="assigned-list"></div>
         </div>
 
         <div class="card overview-only">
@@ -205,7 +206,7 @@
           <div class="card-body" id="monthly-chart"></div>
         </div>
 
-        <div class="card completed-card">
+        <div class="card completed-card overview-only">
           <div class="card-header">
             <div>
               <h3 class="card-title">Việc hoàn thành trong tháng</h3>
@@ -215,7 +216,7 @@
           </div>
           <div class="card-body" id="completed-list"></div>
           <div class="completed-foot">
-            <select id="completed-stat" class="overview-only" aria-label="Cách tính">
+            <select id="completed-stat" aria-label="Cách tính">
               <option value="sum">Tổng</option>
               <option value="avg">Trung bình</option>
               <option value="range">Khoảng</option>
@@ -224,6 +225,7 @@
             <span id="completed-note"></span>
           </div>
         </div>
+      </div>
       </div>
 
       <div class="card">
@@ -491,7 +493,7 @@
           <div class="version" data-version="11">
             <h4>Phiên bản 11 <span>28/12/2026</span></h4>
             <ul>
-              <li>Dashboard hiện công việc và deadline sắp tới của từng thành viên. Người phụ trách chung vẫn xem tổng quát cả phòng.</li>
+              <li>Dashboard hiện các việc đang được giao của từng thành viên. Người phụ trách chung vẫn xem tổng quát cả phòng.</li>
               <li>Thống kê tải công việc theo thành viên: chọn được giai đoạn tháng này, quý này, năm nay.</li>
             </ul>
           </div>
@@ -795,8 +797,8 @@
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <script src="lib/firebase.js"></script>
-  <script src="config.js?v=11b"></script>
-  <script src="du-lieu-mau.js?v=11b"></script>
-  <script src="app.js?v=11b"></script>
+  <script src="config.js?v=11c"></script>
+  <script src="du-lieu-mau.js?v=11c"></script>
+  <script src="app.js?v=11c"></script>
 </body>
 </html>

@@ -1231,11 +1231,21 @@ html.dark .shift { background: rgba(167, 120, 245, 0.2); color: #c9a9fb; }
 
 /* ---------------- GIAO DIỆN TỔNG QUÁT / GIAO DIỆN CÁ NHÂN ---------------- */
 body.personal .overview-only, body:not(.personal) .personal-only { display: none !important; }
-.upcoming-card .card-body { max-height: 420px; overflow-y: auto; padding-top: 6px; padding-bottom: 6px; }
-.upcoming-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
-.upcoming-row:hover .upcoming-title { color: var(--primary); }
-.upcoming-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.upcoming-title small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
-.upcoming-due { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 3px; font-size: 12px; font-weight: 500; }
-.upcoming-head { margin: 14px 0 2px; font-size: 13px; color: var(--danger); }
-.upcoming-note { padding: 10px 0 6px; }
+/* Cá nhân: việc đang được giao chiếm trọn cột trái, trạng thái và deadline theo tháng xếp chồng ở cột phải */
+@media (min-width: 1025px) {
+  body.personal .dash-cards { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 16px; margin-bottom: 16px; }
+  body.personal .dash-cards > div { display: contents; }
+  body.personal .assigned-card { grid-row: 1 / 3; }
+  body.personal .deadline-card { align-self: start; }
+  body.personal .deadline-card .card-body { padding-left: 16px; padding-right: 16px; }
+}
+@media (max-width: 1024px) { body.personal .dash-cards > div { grid-template-columns: minmax(0, 1fr); } }
+.assigned-card .card-body { padding-top: 4px; padding-bottom: 6px; }
+.assigned-head { margin: 14px 0 2px; font-size: 13px; }
+.assigned-head:first-child { margin-top: 8px; }
+.assigned-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.assigned-row:last-child { border-bottom: 0; }
+.assigned-row:hover .assigned-title { color: var(--primary); }
+.assigned-title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.assigned-title small { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.assigned-due { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 3px; font-size: 12px; font-weight: 500; }
